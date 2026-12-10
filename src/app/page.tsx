@@ -4,7 +4,8 @@ import { InstallAppCard } from "@/components/InstallAppCard";
 // Accesos independientes desde el Centro Financiero. V2 y JMR múltiplos tienen
 // proyecto propio (app=v2, app=multiplos); «Acciones Colombia» abre una página de V2
 // con una ruta de retorno validada. La Bitácora aún se abre mediante el SSO
-// de Floyd con rutas de retorno explícitas y validadas.
+// de Floyd con rutas de retorno explícitas y validadas. JMR Automatizado (repositorio propio
+// Modelo-automatizado-) se abre como enlace externo: usa su propia conexión de Google, sin SSO.
 const apps = [
   {
     name: "Cartera",
@@ -41,6 +42,15 @@ const apps = [
     category: "Valoración complementaria",
     logo: "/app-logos/modelo-jmr.svg",
     external: false,
+  },
+  {
+    name: "JMR Automatizado",
+    description: "Laboratorio que extrae los estados financieros de la SEC (10 años + LTM) y crea libros candidatos en Google Drive. Sin aprobación automática.",
+    href: "https://jmr-automatizado-independiente.vercel.app",
+    action: "Abrir JMR Automatizado",
+    category: "Datos SEC · candidatos",
+    logo: "/app-logos/modelo-jmr.svg",
+    external: true,
   },
   {
     name: "Bitácora de terceros",
@@ -180,7 +190,16 @@ export default function AppsHomePage() {
               const className =
                 "group relative flex min-h-[21rem] flex-col overflow-hidden rounded-2xl border border-[#d9d4c8] bg-[linear-gradient(145deg,#ffffff_0%,#ffffff_62%,#f8f3e9_100%)] p-6 shadow-[0_8px_24px_rgba(32,38,35,0.06)] transition duration-300 hover:-translate-y-1.5 hover:border-[#b6a27b] hover:shadow-[0_20px_42px_rgba(32,38,35,0.12)] focus:outline-none focus:ring-2 focus:ring-[#8c774f] focus:ring-offset-2";
 
-              return <a key={app.name} href={app.href} className={className}>{card}</a>;
+              return (
+                <a
+                  key={app.name}
+                  href={app.href}
+                  className={className}
+                  {...(app.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                >
+                  {card}
+                </a>
+              );
             })}
           </div>
         </div>
