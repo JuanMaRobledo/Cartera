@@ -314,6 +314,20 @@ Statement), `ibkrTransactionHistory.ts` (Transaction History),
 (historial de órdenes en español) y `generic.ts` (plantilla propia), cada
 uno con sus tests en `*.test.ts`.
 
+### Bandeja de movimientos pendientes (opcional)
+
+Si configurás `MOVIMIENTOS_REPO` y `MOVIMIENTOS_GITHUB_TOKEN` (ver `.env.example`),
+arriba de **Importar** aparece una lista con los CSV que haya en la carpeta
+`pendientes/` de un repositorio **privado** de GitHub. Al apretar **Revisar**,
+el archivo se carga como vista previa igual que si lo subieras a mano: nada
+entra a la cartera hasta que tildes las filas y apretes Importar. Después de
+importar, el archivo queda marcado como importado (si el archivo cambia en el
+repo, vuelve a aparecer como pendiente).
+
+El token debe ser *fine-grained*, limitado a ese único repositorio y con
+permiso de solo lectura en *Contents*: la app nunca escribe ahí. Los
+movimientos viven en el repo privado y en la base, nunca en este repositorio.
+
 ## Cuentas sin archivo de broker: fiducuenta, cripto, fondos
 
 No todas las cuentas tienen un CSV para importar. Estas se cargan como una

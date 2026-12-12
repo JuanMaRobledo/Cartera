@@ -30,6 +30,22 @@ interface EnrichedRow {
   duplicate: boolean;
 }
 
+interface PendingFile {
+  path: string;
+  sha: string;
+  name: string;
+  size: number;
+  suggestedAccountId: string | null;
+  importedAt: string | null;
+  importedAccountId: string | null;
+}
+
+interface PendingState {
+  configured: boolean;
+  files: PendingFile[];
+  error?: string;
+}
+
 type Format = "auto" | "ibkr" | "yahoo" | "co-broker" | "generic";
 
 const FORMAT_LABELS: Record<string, string> = {
@@ -52,26 +68,86 @@ export default function ImportPage() {
   const [committing, setCommitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{ created: number; skipped: number; errors: string[] } | null>(null);
+  const [pending, setPending] = useState<PendingState | null>(null);
+  const [pendingSource, setPendingSource] = useState<{ path: string; sha: string } | null>(null);
+
+  const loadPending = () => {
+    fetch("/api/pending")
+      .then((r) => r.json())
+      .then((data: PendingState) => setPending(data))
+      .catch(() => setPending({ configured: true, files: [], error: "No se pudo leer la bandeja de pendientes." }));
+  };
 
   useEffect(() => {
     fetch("/api/accounts").then((r) => r.json()).then(setAccounts);
+    loadPending();
   }, []);
+
+  const clearPreview = () => {
+    setRows([]);
+    setSelected({});
+    setWarnings([]);
+    setDetectedFormat(null);
+    setPendingSource(null);
+  };
+
+  const changeAccount = (id: string) => {
+    // Los posibles duplicados se calculan contra la cuenta elegida: si cambia, hay que volver a analizar.
+    setAccountId(id);
+    clearPreview();
+  };
 
   const handleFile = async (file: File) => {
     if (!accountId) {
       setError("Elegí primero la cuenta destino: la necesitamos para detectar transacciones que ya hayas cargado.");
       return;
     }
+    setPendingSource(null);
+    await analyze(await file.text(), file.name, accountId);
+  };
+
+  const reviewPending = async (file: PendingFile) => {
+    const targetAccount = accountId || file.suggestedAccountId || "";
+    if (!targetAccount) {
+      setError(`Elegí primero la cuenta destino para ${file.name}.`);
+      return;
+    }
+    setAccountId(targetAccount);
+    clearPreview();
     setError(null);
     setResult(null);
     setFileName(file.name);
     setParsing(true);
     try {
-      const text = await file.text();
+      const res = await fetch("/api/pending/file", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path: file.path }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? "No se pudo leer el archivo de la bandeja");
+        setParsing(false);
+        return;
+      }
+      setPendingSource({ path: data.path, sha: data.sha });
+      await analyze(data.csv, file.name, targetAccount);
+    } catch {
+      setError("No se pudo leer el archivo de la bandeja.");
+      setParsing(false);
+    }
+  };
+
+  const analyze = async (text: string, name: string, targetAccount: string) => {
+    setError(null);
+    setResult(null);
+    setFileName(name);
+    setParsing(true);
+    try {
       const res = await fetch("/api/imports/parse", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ csv: text, format, accountId }),
+        body: JSON.stringify({ csv: text, format, accountId: targetAccount }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -115,9 +191,18 @@ export default function ImportPage() {
         return;
       }
       setResult(data);
+      if (pendingSource && data.created > 0) {
+        await fetch("/api/pending/mark", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...pendingSource, accountId }),
+        });
+        loadPending();
+      }
       if (data.created > 0) {
         setRows([]);
         setSelected({});
+        setPendingSource(null);
       }
     } finally {
       setCommitting(false);
@@ -138,11 +223,51 @@ export default function ImportPage() {
         </p>
       </div>
 
+      {pending?.configured && (
+        <div className="card space-y-3">
+          <div>
+            <h2 className="font-medium">Movimientos pendientes</h2>
+            <p className="text-sm text-slate-500">
+              Archivos que llegaron a tu repositorio privado de movimientos. Al revisar uno, se carga abajo como vista
+              previa: nada entra a la cartera hasta que tildes las filas y aprietes Importar.
+            </p>
+          </div>
+          {pending.error && <p className="text-sm loss-text">{pending.error}</p>}
+          {!pending.error && pending.files.length === 0 && (
+            <p className="text-sm text-slate-500">No hay archivos pendientes.</p>
+          )}
+          {pending.files.length > 0 && (
+            <ul className="divide-y divide-slate-100">
+              {pending.files.map((file) => {
+                const suggested = accounts.find((a) => a.id === (file.importedAccountId ?? file.suggestedAccountId));
+                const active = pendingSource?.path === file.path;
+                return (
+                  <li key={file.path} className={`flex flex-wrap items-center gap-3 py-2 ${file.importedAt ? "opacity-60" : ""}`}>
+                    <span className="min-w-0 flex-1 truncate text-sm">
+                      {file.path}
+                      {suggested && <span className="ml-2 text-xs text-slate-500">→ {suggested.name}</span>}
+                    </span>
+                    {file.importedAt ? (
+                      <span className="text-xs gain-text">Importado el {formatDate(file.importedAt)}</span>
+                    ) : (
+                      <span className="text-xs text-amber-700">Pendiente</span>
+                    )}
+                    <button className="btn" onClick={() => reviewPending(file)} disabled={parsing || committing}>
+                      {active ? "En revisión" : file.importedAt ? "Ver de nuevo" : "Revisar"}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
+
       <div className="card space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div>
             <label className="label">Cuenta destino</label>
-            <select className="input" value={accountId} onChange={(e) => setAccountId(e.target.value)} required>
+            <select className="input" value={accountId} onChange={(e) => changeAccount(e.target.value)} required>
               <option value="">Elegir…</option>
               {accounts.map((a) => (
                 <option key={a.id} value={a.id}>

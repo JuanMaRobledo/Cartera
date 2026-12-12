@@ -146,3 +146,16 @@ model Transaction {
   @@index([accountId])
   @@index([date])
 }
+
+// Archivos de la bandeja de pendientes (repo privado de movimientos) que ya se
+// importaron. Se guarda la ruta y el sha del archivo: si el archivo cambia en
+// el repo (otro sha), vuelve a aparecer como pendiente.
+model PendingFileImport {
+  id         String   @id @default(cuid())
+  path       String
+  sha        String
+  accountId  String
+  importedAt DateTime @default(now())
+
+  @@unique([path, sha])
+}
