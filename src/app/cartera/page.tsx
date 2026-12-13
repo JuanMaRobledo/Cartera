@@ -11,6 +11,7 @@ import { ColumnPicker, useVisibleColumns, type ColumnDef } from "@/components/Co
 import { SortableTh, useSortState } from "@/components/SortableTh";
 import { sortRows } from "@/lib/sortRows";
 import { computeNetWorthByCurrency, xirr, type NetWorthTotals } from "@/lib/portfolio";
+import type { AccountFunding, FundingTotals } from "@/lib/funding";
 
 interface PositionCashFlowDto {
   date: string;
@@ -117,6 +118,7 @@ interface PortfolioDto {
   positions: PositionDto[];
   cashBalances: CashBalanceDto[];
   summary: SummaryDto;
+  usdFunding: { accounts: AccountFunding[]; totals: FundingTotals } | null;
 }
 
 interface AccountDto {
@@ -610,43 +612,6 @@ export default function DashboardPage() {
       annualizedReturn: stats.annualized,
     };
   });
-  const selectedUsdPositions = selectedPositions.filter((position) => position.currencyCode === "USD");
-  const selectedOpenCostUsd = selectedUsdPositions.reduce((sum, position) => sum + position.costBasisLocal, 0);
-  const selectedOpenCostCopKnown = selectedUsdPositions.every((position) => position.costBasisCop != null);
-  const selectedMarketCopKnown = selectedUsdPositions.every((position) => position.marketValueCop != null);
-  const selectedUnrealizedFxKnown = selectedUsdPositions.every((position) => position.unrealizedFxPnLCop != null);
-  const selectedRealizedFxKnown = selectedUsdPositions.every((position) => position.realizedFxPnLCop != null);
-  const selectedOpenCostCop = selectedOpenCostCopKnown
-    ? selectedUsdPositions.reduce((sum, position) => sum + (position.costBasisCop ?? 0), 0)
-    : null;
-  const selectedUnrealizedFx = selectedUnrealizedFxKnown
-    ? selectedUsdPositions.reduce((sum, position) => sum + (position.unrealizedFxPnLCop ?? 0), 0)
-    : null;
-  const selectedRealizedFx = selectedRealizedFxKnown
-    ? selectedUsdPositions.reduce((sum, position) => sum + (position.realizedFxPnLCop ?? 0), 0)
-    : null;
-  const selectedUsdCopFx: UsdCopFxSummaryDto | null = selectedUsdPositions.length === 0
-    ? null
-    : {
-        currentTrmToCop: data.currentTrmToCop,
-        avgPurchaseTrm:
-          selectedOpenCostCop != null && selectedOpenCostUsd > 0
-            ? selectedOpenCostCop / selectedOpenCostUsd
-            : null,
-        openCostUsd: selectedOpenCostUsd,
-        openCostCop: selectedOpenCostCop,
-        marketValueCop: selectedMarketCopKnown
-          ? selectedUsdPositions.reduce((sum, position) => sum + (position.marketValueCop ?? 0), 0)
-          : null,
-        unrealizedFxPnLCop: selectedUnrealizedFx,
-        realizedFxPnLCop: selectedRealizedFx,
-        totalFxPnLCop:
-          selectedUnrealizedFx != null && selectedRealizedFx != null
-            ? selectedUnrealizedFx + selectedRealizedFx
-            : null,
-        usdPositions: selectedUsdPositions.length,
-        missingTrmPositions: selectedUsdPositions.filter((position) => !position.trmCoverageComplete).length,
-      };
 
   const toggleAccount = (accountToToggle: string) => {
     const current = selectedAccountIds.length === 0 ? accounts.map((account) => account.id) : selectedAccountIds;
@@ -1001,86 +966,93 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {selectedUsdCopFx && (
+      {data.usdFunding && (
         <div className="card border-l-4 border-l-[#b18a45]">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="font-medium">Efecto del dólar frente al peso</h2>
+              <h2 className="font-medium">Cuentas en dólares: lo que pusiste, el margen y el efecto del dólar</h2>
               <p className="mt-1 max-w-3xl text-sm text-slate-500">
-                Compara la TRM de cada compra en USD con la TRM actual. Este resultado mide únicamente el movimiento
-                del dólar; la ganancia o pérdida propia de las acciones permanece separada.
+                Lo aportado son los dólares propios que entraron a cada cuenta, con los pesos que pagaste por ellos.
+                El margen es dinero prestado por el bróker: se resta del patrimonio, pero no cuenta como pérdida,
+                porque compró activos que siguen en la cuenta. Solo los intereses que pagas por él afectan el resultado.
               </p>
             </div>
-            {selectedUsdCopFx.totalFxPnLCop != null && (
+            {data.usdFunding.totals.fxEffectCop != null && (
               <div className="text-right">
-                <div className="text-xs text-slate-500">Efecto cambiario total</div>
-                <div className={`text-2xl font-semibold ${signClass(selectedUsdCopFx.totalFxPnLCop)}`}>
-                  {formatMoney(selectedUsdCopFx.totalFxPnLCop, "COP")}
+                <div className="text-xs text-slate-500">Efecto del dólar desde el fondeo</div>
+                <div className={`text-2xl font-semibold ${signClass(data.usdFunding.totals.fxEffectCop)}`}>
+                  {formatMoney(data.usdFunding.totals.fxEffectCop, "COP")}
                 </div>
               </div>
             )}
           </div>
 
-          <dl className="mt-5 grid grid-cols-2 gap-x-5 gap-y-4 text-sm md:grid-cols-4">
-            <Row
-              label="TRM promedio de compra"
-              value={selectedUsdCopFx.avgPurchaseTrm != null ? formatTrm(selectedUsdCopFx.avgPurchaseTrm) : "—"}
-            />
-            <Row
-              label="TRM actual"
-              value={selectedUsdCopFx.currentTrmToCop != null ? formatTrm(selectedUsdCopFx.currentTrmToCop) : "—"}
-            />
-            <Row label="Costo abierto en USD" value={formatMoney(selectedUsdCopFx.openCostUsd, "USD")} />
-            <Row
-              label="Costo histórico en COP"
-              value={selectedUsdCopFx.openCostCop != null ? formatMoney(selectedUsdCopFx.openCostCop, "COP") : "—"}
-            />
-            <Row
-              label="Valor actual en COP"
-              value={
-                selectedUsdCopFx.marketValueCop != null
-                  ? formatMoney(selectedUsdCopFx.marketValueCop, "COP")
-                  : "—"
-              }
-            />
-            <Row
-              label="Efecto en posiciones abiertas"
-              value={
-                selectedUsdCopFx.unrealizedFxPnLCop != null
-                  ? formatMoney(selectedUsdCopFx.unrealizedFxPnLCop, "COP")
-                  : "—"
-              }
-              valueClassName={
-                selectedUsdCopFx.unrealizedFxPnLCop != null
-                  ? signClass(selectedUsdCopFx.unrealizedFxPnLCop)
-                  : undefined
-              }
-            />
-            <Row
-              label="Efecto ya realizado"
-              value={
-                selectedUsdCopFx.realizedFxPnLCop != null
-                  ? formatMoney(selectedUsdCopFx.realizedFxPnLCop, "COP")
-                  : "—"
-              }
-              valueClassName={
-                selectedUsdCopFx.realizedFxPnLCop != null
-                  ? signClass(selectedUsdCopFx.realizedFxPnLCop)
-                  : undefined
-              }
-            />
-            <Row label="Posiciones USD evaluadas" value={String(selectedUsdCopFx.usdPositions)} />
-          </dl>
+          <div className="mt-5 overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-xs text-slate-500">
+                  <th className="py-2 pr-3 font-medium">Cuenta</th>
+                  <th className="py-2 pr-3 text-right font-medium">Aportado</th>
+                  <th className="py-2 pr-3 text-right font-medium">Pesos pagados</th>
+                  <th className="py-2 pr-3 text-right font-medium">TRM de fondeo</th>
+                  <th className="py-2 pr-3 text-right font-medium">Inversiones</th>
+                  <th className="py-2 pr-3 text-right font-medium">Margen (prestado)</th>
+                  <th className="py-2 pr-3 text-right font-medium">Patrimonio</th>
+                  <th className="py-2 pr-3 text-right font-medium">Resultado por precio</th>
+                  <th className="py-2 pr-3 text-right font-medium">Efecto del dólar</th>
+                  <th className="py-2 text-right font-medium">Resultado total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[
+                  ...data.usdFunding.accounts.map((a) => ({
+                    key: a.accountId,
+                    name: accounts.find((acc) => acc.id === a.accountId)?.name ?? "Cuenta",
+                    row: a,
+                    isTotal: false,
+                  })),
+                  ...(data.usdFunding.accounts.length > 1
+                    ? [{ key: "total", name: "Total", row: data.usdFunding.totals, isTotal: true }]
+                    : []),
+                ].map(({ key, name, row, isTotal }) => (
+                  <tr key={key} className={`border-t border-[#ded8ca] ${isTotal ? "font-semibold" : ""}`}>
+                    <td className="py-2 pr-3">{name}</td>
+                    <td className="py-2 pr-3 text-right">{formatMoney(row.fundedUsd, "USD")}</td>
+                    <td className="py-2 pr-3 text-right">{row.fundedCop != null ? formatMoney(row.fundedCop, "COP") : "—"}</td>
+                    <td className="py-2 pr-3 text-right">{row.avgFundingTrm != null ? formatTrm(row.avgFundingTrm) : "—"}</td>
+                    <td className="py-2 pr-3 text-right">{formatMoney(row.investmentsUsd, "USD")}</td>
+                    <td className="py-2 pr-3 text-right">{row.marginUsd > 0 ? formatMoney(row.marginUsd, "USD") : "—"}</td>
+                    <td className="py-2 pr-3 text-right">{formatMoney(row.equityUsd, "USD")}</td>
+                    <td className={`py-2 pr-3 text-right ${signClass(row.priceResultUsd)}`}>
+                      {formatMoney(row.priceResultUsd, "USD")}
+                      {row.priceResultCop != null && (
+                        <div className="text-xs font-normal">{formatMoney(row.priceResultCop, "COP")}</div>
+                      )}
+                    </td>
+                    <td className={`py-2 pr-3 text-right ${row.fxEffectCop != null ? signClass(row.fxEffectCop) : ""}`}>
+                      {row.fxEffectCop != null ? formatMoney(row.fxEffectCop, "COP") : "—"}
+                    </td>
+                    <td className={`py-2 text-right ${row.totalResultCop != null ? signClass(row.totalResultCop) : ""}`}>
+                      {row.totalResultCop != null ? formatMoney(row.totalResultCop, "COP") : "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
 
           <p className="mt-4 rounded-lg bg-[#f7f1e5] px-3 py-2 text-xs text-[#6d6048]">
-            Fórmula de la posición abierta: costo USD vigente × (TRM actual − TRM promedio histórica).
+            Patrimonio = inversiones + efectivo − margen. Resultado por precio = patrimonio − aportado (en dólares).
+            Efecto del dólar = aportado × (TRM actual{data.usdFunding.totals.currentTrm != null
+              ? ` ${formatTrm(data.usdFunding.totals.currentTrm)}`
+              : ""} − TRM de fondeo). Resultado total = patrimonio en pesos − pesos pagados.
           </p>
 
-          {selectedUsdCopFx.missingTrmPositions > 0 && (
+          {data.usdFunding.totals.officialTrmEvents > 0 && (
             <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-              Faltan datos históricos de TRM para {selectedUsdCopFx.missingTrmPositions} posición(es) en USD. Carga el
-              período correspondiente en <a className="font-semibold underline" href="/tipos-de-cambio">Tipos de cambio</a>
-              para completar el cálculo.
+              {data.usdFunding.totals.officialTrmEvents} aporte(s) en dólares no tienen registrados los pesos que
+              costaron; se valoran con la TRM oficial de su fecha. Para usar la tasa real, registra ese día un
+              depósito y un retiro en COP por los pesos pagados en la misma cuenta.
             </p>
           )}
         </div>
