@@ -10,7 +10,7 @@ import { AssetReturnsChart } from "@/components/charts/AssetReturnsChart";
 import { ColumnPicker, useVisibleColumns, type ColumnDef } from "@/components/ColumnPicker";
 import { SortableTh, useSortState } from "@/components/SortableTh";
 import { sortRows } from "@/lib/sortRows";
-import { xirr } from "@/lib/portfolio";
+import { computeNetWorthByCurrency, xirr, type NetWorthTotals } from "@/lib/portfolio";
 
 interface PositionCashFlowDto {
   date: string;
@@ -530,7 +530,7 @@ export default function DashboardPage() {
   if (!data) return <p className="text-slate-500">Cargando…</p>;
 
   const { summary, positions, cashBalances, baseCurrency } = data;
-  const netWorth = summary.totalMarketValueBase + summary.totalCashBase - summary.totalDebtBase;
+  const netWorthView = computeNetWorthByCurrency(positions, cashBalances, baseCurrency, data.currentTrmToCop);
   const currencyOptions = [...new Set(positions.map((p) => p.currencyCode))].sort();
   const openPositions = positions.filter((p) => {
     if (p.quantity === 0) return false;
@@ -932,20 +932,29 @@ export default function DashboardPage() {
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <SummaryCard label="Cartera total" value={formatMoney(summary.totalMarketValueBase, baseCurrency)} border="border-l-sky-500" />
-        <SummaryCard
-          label="Efectivo"
-          value={formatMoney(summary.totalCashBase, baseCurrency)}
-          border="border-l-sky-500"
-        />
-        <SummaryCard
-          label="Deuda"
-          value={formatMoney(summary.totalDebtBase, baseCurrency)}
-          className={summary.totalDebtBase > 0 ? "loss-text" : undefined}
-          border={summary.totalDebtBase > 0 ? "border-l-loss" : "border-l-slate-300"}
-        />
-        <SummaryCard label="Patrimonio neto" value={formatMoney(netWorth, baseCurrency)} border="border-l-indigo-500" />
+      <div className="card">
+        <h2 className="mb-1 font-medium">Tu cartera en pesos, en dólares y consolidada</h2>
+        <p className="mb-4 text-sm text-slate-500">
+          Cada moneda va en su propia moneda, sin convertir. El consolidado suma todo en pesos y en dólares
+          {netWorthView.trm != null ? ` con la TRM ${formatTrm(netWorthView.trm)}` : ""}. Un saldo negativo de efectivo cuenta como deuda.
+        </p>
+        <div className="grid gap-4 lg:grid-cols-3">
+          {netWorthView.byCurrency.map((c) => (
+            <NetWorthPanel
+              key={c.currencyCode}
+              title={c.currencyCode === "COP" ? "Cartera en pesos" : c.currencyCode === "USD" ? "Cartera en dólares" : `Cartera en ${c.currencyCode}`}
+              rows={[{ currency: c.currencyCode, totals: c }]}
+            />
+          ))}
+          <NetWorthPanel
+            title="Consolidado"
+            highlight
+            rows={[
+              { currency: "COP", totals: netWorthView.consolidated.COP },
+              { currency: "USD", totals: netWorthView.consolidated.USD },
+            ]}
+          />
+        </div>
       </div>
 
       <div className="card">
@@ -1320,6 +1329,43 @@ function Metric({
       <div className={`text-lg font-semibold ${value != null ? signClass(value) : ""}`}>
         {value == null ? "—" : format ? format(value) : formatMoney(value, baseCurrency)}
       </div>
+    </div>
+  );
+}
+
+function NetWorthPanel({
+  title,
+  rows,
+  highlight,
+}: {
+  title: string;
+  rows: { currency: string; totals: NetWorthTotals | null }[];
+  highlight?: boolean;
+}) {
+  return (
+    <div
+      className={`rounded-xl border p-4 shadow-sm ${highlight ? "border-indigo-300 bg-indigo-50/40" : "border-[#ded8ca] bg-[#fffdf8]"}`}
+    >
+      <h3 className="text-lg font-semibold text-[#29352d]">{title}</h3>
+      {rows.map(({ currency, totals }) => (
+        <div key={currency} className="mt-3">
+          {rows.length > 1 && <p className="text-xs font-semibold uppercase text-slate-500">En {currency}</p>}
+          {totals ? (
+            <dl className="mt-1 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+              <Row label="Inversiones" value={formatMoney(totals.investments, currency)} />
+              <Row label="Efectivo" value={formatMoney(totals.cash, currency)} />
+              <Row
+                label="Deuda"
+                value={formatMoney(totals.debt, currency)}
+                valueClassName={totals.debt > 0 ? "loss-text" : undefined}
+              />
+              <Row label="Patrimonio neto" value={formatMoney(totals.netWorth, currency)} valueClassName="font-semibold text-slate-900" />
+            </dl>
+          ) : (
+            <p className="mt-1 text-sm text-slate-500">Falta la TRM para convertir a {currency}.</p>
+          )}
+        </div>
+      ))}
     </div>
   );
 }

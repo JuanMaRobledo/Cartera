@@ -789,3 +789,112 @@ export function computeNetWorthBase(
 ): number {
   return summary.totalMarketValueBase + summary.totalCashBase - summary.totalDebtBase;
 }
+
+/** Totales de una cartera: inversiones, efectivo, deuda y patrimonio neto en una misma moneda. */
+export interface NetWorthTotals {
+  investments: number;
+  cash: number;
+  debt: number;
+  netWorth: number;
+}
+
+export interface CurrencyNetWorth extends NetWorthTotals {
+  currencyCode: string;
+}
+
+export interface NetWorthByCurrency {
+  /** Una cartera por moneda, cada una en su propia moneda (sin convertir). */
+  byCurrency: CurrencyNetWorth[];
+  /** Todo junto, en dólares y en pesos. null si falta la TRM para convertir. */
+  consolidated: { USD: NetWorthTotals | null; COP: NetWorthTotals | null };
+  trm: number | null;
+}
+
+interface MoneyItem {
+  currencyCode: string;
+  local: number;
+  base: number | null;
+}
+
+/** Convierte un importe a USD o COP. COP↔USD usa la TRM; otras monedas pasan por la moneda base. */
+function convertToTarget(
+  item: MoneyItem,
+  target: "USD" | "COP",
+  baseCurrency: string,
+  trm: number | null,
+): number | null {
+  const viaTrm = (amount: number, from: string): number | null => {
+    if (from === target) return amount;
+    if (trm == null || trm <= 0) return null;
+    if (from === "USD" && target === "COP") return amount * trm;
+    if (from === "COP" && target === "USD") return amount / trm;
+    return null;
+  };
+  if (item.currencyCode === target) return item.local;
+  if (item.currencyCode === "USD" || item.currencyCode === "COP") return viaTrm(item.local, item.currencyCode);
+  if (item.base == null) return null;
+  return viaTrm(item.base, baseCurrency);
+}
+
+/**
+ * Separa la cartera por moneda (pesos aparte, dólares aparte) y la consolida en USD y en COP.
+ * Un saldo de efectivo negativo cuenta como deuda (préstamo de margen).
+ */
+export function computeNetWorthByCurrency(
+  positions: Array<{ currencyCode: string; quantity: number; marketValueLocal: number | null; marketValueBase: number | null }>,
+  cashBalances: CashBalance[],
+  baseCurrency: string,
+  trm: number | null,
+): NetWorthByCurrency {
+  const buckets = new Map<string, { investments: MoneyItem[]; cash: MoneyItem[]; debt: MoneyItem[] }>();
+  const bucket = (ccy: string) => {
+    let b = buckets.get(ccy);
+    if (!b) {
+      b = { investments: [], cash: [], debt: [] };
+      buckets.set(ccy, b);
+    }
+    return b;
+  };
+
+  for (const p of positions) {
+    if (p.quantity === 0 || p.marketValueLocal == null) continue; // sin precio: no se puede valorar
+    bucket(p.currencyCode).investments.push({ currencyCode: p.currencyCode, local: p.marketValueLocal, base: p.marketValueBase });
+  }
+  for (const c of cashBalances) {
+    if (c.balance === 0) continue;
+    const item = { currencyCode: c.currencyCode, local: Math.abs(c.balance), base: c.balanceBase != null ? Math.abs(c.balanceBase) : null };
+    if (c.balance > 0) bucket(c.currencyCode).cash.push(item);
+    else bucket(c.currencyCode).debt.push(item);
+  }
+
+  const order = (ccy: string) => (ccy === "COP" ? 0 : ccy === "USD" ? 1 : 2);
+  const sumLocal = (items: MoneyItem[]) => items.reduce((s, i) => s + i.local, 0);
+  const byCurrency: CurrencyNetWorth[] = [...buckets.entries()]
+    .sort(([a], [b]) => order(a) - order(b) || a.localeCompare(b))
+    .map(([currencyCode, b]) => {
+      const investments = sumLocal(b.investments);
+      const cash = sumLocal(b.cash);
+      const debt = sumLocal(b.debt);
+      return { currencyCode, investments, cash, debt, netWorth: investments + cash - debt };
+    });
+
+  const consolidate = (target: "USD" | "COP"): NetWorthTotals | null => {
+    const sum = (items: MoneyItem[]) => {
+      let total = 0;
+      for (const i of items) {
+        const v = convertToTarget(i, target, baseCurrency, trm);
+        if (v == null) return null;
+        total += v;
+      }
+      return total;
+    };
+    const all = [...buckets.values()];
+    const investments = sum(all.flatMap((b) => b.investments));
+    const cash = sum(all.flatMap((b) => b.cash));
+    const debt = sum(all.flatMap((b) => b.debt));
+    if (investments == null || cash == null || debt == null) return null;
+    return { investments, cash, debt, netWorth: investments + cash - debt };
+  };
+
+  return { byCurrency, consolidated: { USD: consolidate("USD"), COP: consolidate("COP") }, trm };
+}
