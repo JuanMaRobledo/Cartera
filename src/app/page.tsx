@@ -129,6 +129,17 @@ export default function AppsHomePage() {
           <p className="mt-4 text-xs font-semibold uppercase tracking-[0.22em] text-[#7d765f] sm:text-sm">
             Comprender · Valorar · Decidir
           </p>
+          <a
+            href="/api/sso/start?app=modelo&path=%2Fscreener.html"
+            className="group mt-6 inline-flex min-h-12 items-center justify-center gap-3 rounded-full bg-[#314a35] px-5 py-3 text-sm font-semibold text-[#fffaf1] shadow-md transition hover:bg-[#233b29] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#314a35] sm:px-7 sm:text-base"
+          >
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ebce92" strokeWidth="2" strokeLinecap="round">
+              <circle cx="10" cy="10" r="8" />
+              <path d="m16 16 6 6M6 12l3-3 2 2 3-4" />
+            </svg>
+            Screener Value y GARP
+            <span aria-hidden="true" className="transition-transform group-hover:translate-x-1">→</span>
+          </a>
           <p className="mt-4 max-w-xl text-sm leading-6 text-[#697069] sm:text-base">
             Herramientas independientes, conectadas por una misma manera de pensar el
             patrimonio.
