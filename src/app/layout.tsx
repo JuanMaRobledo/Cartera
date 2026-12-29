@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { NavBar } from "@/components/NavBar";
 import { PwaRegistration } from "@/components/PwaRegistration";
 import "./globals.css";
+import "./rediseno.css";
 
 export const metadata: Metadata = {
   title: "JMR · Centro financiero",

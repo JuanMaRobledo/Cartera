@@ -4,5 +4,6 @@
       "path": "/api/cron/daily-refresh",
       "schedule": "0 22 * * *"
     }
-  ]
+  ],
+  "git": { "deploymentEnabled": { "rediseno-visual": false } }
 }

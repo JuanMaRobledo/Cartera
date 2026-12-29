@@ -1,0 +1,46 @@
+/* Rediseño visual (copia aparte). Solo pantalla: la impresión no cambia. */
+@media screen {
+  :root {
+    --jmr-forest:#0f6b62; --jmr-forest-deep:#0a4b45; --jmr-cream:#f5f7f9; --jmr-surface:#ffffff;
+    --jmr-border:#e2e7ec; --jmr-text:#14202e; --jmr-muted:#52606f;
+  }
+  body { background: var(--jmr-cream); font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .card, .stat-card { background: #fff; box-shadow: none; }
+  .card { border-radius: 14px; }
+  .table-base td { border-color: #e2e7ec; }
+  .table-base tbody tr:hover { background: #eef4f3; }
+
+  /* Barra superior */
+  body > header { background: #fff; border-color: #e2e7ec; box-shadow: none; }
+  body > header > div { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; padding-top: 8px; padding-bottom: 8px; }
+  body > header nav[aria-label="Navegación principal"] { order: 3; flex: 1 0 100%; overflow-x: auto; }
+  body > header nav[aria-label="Navegación principal"] a { border-radius: 0; box-shadow: none; background: none; color: #52606f; border-bottom: 3px solid transparent; }
+  body > header nav[aria-label="Navegación principal"] a[class*="bg-[#314a35]"] { color: #0f6b62; border-bottom-color: #0f6b62; font-weight: 700; }
+  body > header strong { color: #0f6b62; }
+
+  /* Panel de cartera: resumen y posiciones primero, gráficas después */
+  .portfolio-dashboard { display: flex; flex-direction: column; gap: 1.25rem; }
+  .portfolio-dashboard > * { min-width: 0; margin-top: 0 !important; margin-bottom: 0 !important; order: 3; }
+  .portfolio-dashboard > :first-child { order: 0; }
+  .portfolio-dashboard > [class*="border-l-[#167c5a]"] { order: 1; }
+  .portfolio-dashboard > .card:has(.portfolio-positions-table) { order: 2; }
+
+  /* Portada del centro financiero: las aplicaciones quedan a la vista */
+  #main-content > div > section.isolate { border-radius: 16px; background: #fff; border-color: #e2e7ec; box-shadow: none; padding-top: 16px; padding-bottom: 20px; }
+  #main-content > div > section.isolate > [aria-hidden="true"] { display: none; }
+  #main-content > div > section.isolate img[alt^="JMR ·"] { height: 84px; width: 84px; }
+  #main-content > div > section.isolate h1 { margin-top: 8px; font-size: 1.6rem; line-height: 1.25; }
+  #main-content > div > section.isolate h1 ~ p { margin-top: 6px; }
+  #main-content > div > section.isolate h1 ~ a { margin-top: 10px; background: #0f6b62; min-height: 44px; }
+  #main-content > div > section.isolate > div.mt-12 { margin-top: 20px; }
+  #main-content a.group.flex-col { min-height: 0; padding: 16px; border-radius: 14px; }
+  #main-content a.group.flex-col img[alt^="Logo de"] { height: 52px; width: 52px; }
+  #main-content a.group.flex-col .mt-6 { margin-top: 10px; }
+  #main-content a.group.flex-col p { min-height: 0; margin-top: 4px; }
+  #main-content a.group.flex-col > div:last-child { margin-top: 12px; padding-top: 10px; }
+}
+@media screen and (max-width: 767px) {
+  /* El desenfoque anclaba la barra inferior a la de arriba y se encimaban */
+  body > header { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  body > header:has(nav[aria-label="Navegación rápida móvil"]) nav[aria-label="Navegación principal"] a:is([href="/cartera"],[href="/transacciones"],[href="/importar"],[href="/config"]) { display: none; }
+}
