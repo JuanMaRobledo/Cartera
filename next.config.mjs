@@ -20,6 +20,16 @@ const nextConfig = {
           },
         ],
       },
+      // Solo la página de ingreso admite el botón "Entrar con Google".
+      {
+        source: "/login",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: `default-src 'self'; script-src ${scriptSrc} https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; img-src 'self' data:; connect-src 'self' https://accounts.google.com/gsi/; frame-ancestors 'none'`,
+          },
+        ],
+      },
       {
         source: "/sw.js",
         headers: [

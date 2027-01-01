@@ -17,7 +17,9 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  if (request.nextUrl.pathname.startsWith("/api/")) {
+  // /api/sso/start se abre navegando (desde Presupuesto, V2, etc.): sin sesión debe
+  // llevar al ingreso y volver, no responder con un error JSON.
+  if (request.nextUrl.pathname.startsWith("/api/") && request.nextUrl.pathname !== "/api/sso/start") {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
 

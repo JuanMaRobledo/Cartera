@@ -121,6 +121,10 @@ movimiento del tipo de cambio.
   `src/proxy.ts` (Proxy/Middleware de Next.js) y la sesión es una cookie
   `HttpOnly` con el hash de la contraseña, nunca la contraseña en texto
   plano.
+- **Entrar con Google (opcional)**: con `GOOGLE_CLIENT_ID` y
+  `GOOGLE_ALLOWED_EMAIL` configuradas, el ingreso muestra el botón de Google y
+  solo deja pasar ese correo (`src/lib/googleLogin.ts` verifica la firma del
+  token). El usuario y la contraseña siguen funcionando.
 - **Exportar toda la cartera**: el botón "Exportar cartera" del panel
   descarga un JSON completo (cuentas, activos, posiciones abiertas y
   cerradas, posiciones por cuenta con costo promedio y fecha de la primera

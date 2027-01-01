@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 
 const portfolioLinks = [
   { href: "/cartera", label: "Panel" },
@@ -17,7 +17,6 @@ const portfolioLinks = [
 
 export function NavBar() {
   const pathname = usePathname();
-  const router = useRouter();
 
   if (pathname === "/login") return null;
 
@@ -25,8 +24,8 @@ export function NavBar() {
 
   const logout = async () => {
     await fetch("/api/logout", { method: "POST" });
-    router.push("/login");
-    router.refresh();
+    // Carga completa: la página de ingreso necesita sus propias cabeceras para el botón de Google.
+    window.location.assign("/login");
   };
 
   const navClass = (active: boolean) =>
