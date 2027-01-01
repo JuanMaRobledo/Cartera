@@ -11,12 +11,12 @@
   .table-base tbody tr:hover { background: #eef4f3; }
 
   /* Barra superior */
-  body > header { background: #fff; border-color: #e2e7ec; box-shadow: none; }
-  body > header > div { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; padding-top: 8px; padding-bottom: 8px; }
+  body > header[class] { background: #fff; border-color: #e2e7ec; box-shadow: none; }
+  body > header > div[class] { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; padding-top: 8px; padding-bottom: 8px; }
   body > header nav[aria-label="Navegación principal"] { order: 3; flex: 1 0 100%; overflow-x: auto; }
   body > header nav[aria-label="Navegación principal"] a { border-radius: 0; box-shadow: none; background: none; color: #52606f; border-bottom: 3px solid transparent; }
   body > header nav[aria-label="Navegación principal"] a[class*="bg-[#314a35]"] { color: #0f6b62; border-bottom-color: #0f6b62; font-weight: 700; }
-  body > header strong { color: #0f6b62; }
+  body > header strong[class] { color: #0f6b62; }
 
   /* Panel de cartera: resumen y posiciones primero, gráficas después */
   .portfolio-dashboard { display: flex; flex-direction: column; gap: 1.25rem; }
@@ -41,6 +41,6 @@
 }
 @media screen and (max-width: 767px) {
   /* El desenfoque anclaba la barra inferior a la de arriba y se encimaban */
-  body > header { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  body > header[class] { -webkit-backdrop-filter: none; backdrop-filter: none; }
   body > header:has(nav[aria-label="Navegación rápida móvil"]) nav[aria-label="Navegación principal"] a:is([href="/cartera"],[href="/transacciones"],[href="/importar"],[href="/config"]) { display: none; }
 }
