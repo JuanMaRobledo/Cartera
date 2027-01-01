@@ -1,27 +1,30 @@
 import { createPublicKey, verify, type JsonWebKey } from "node:crypto";
 
 /**
- * "Entrar con Google" para un único correo autorizado.
+ * "Entrar con Google" solo para los correos autorizados.
  *
- * Falla cerrado: sin GOOGLE_CLIENT_ID, GOOGLE_ALLOWED_EMAIL y APP_PASSWORD el
- * botón no aparece y la ruta no existe. El correo va en una variable de entorno
- * (no en el código) porque este repositorio es público.
+ * Falla cerrado: sin GOOGLE_CLIENT_ID, GOOGLE_ALLOWED_EMAILS y APP_PASSWORD el
+ * botón no aparece y la ruta no existe. Los correos van en una variable de
+ * entorno, separados por comas (no en el código), porque este repositorio es público.
  */
 const CERTS_URL = "https://www.googleapis.com/oauth2/v3/certs";
 const ISSUERS = new Set(["accounts.google.com", "https://accounts.google.com"]);
 
 export interface GoogleLoginConfig {
   clientId: string;
-  allowedEmail: string;
+  allowedEmails: string[];
 }
 
 export type GoogleKey = JsonWebKey & { kid?: string };
 
 export function googleLoginConfig(): GoogleLoginConfig | null {
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
-  const allowedEmail = process.env.GOOGLE_ALLOWED_EMAIL?.trim().toLowerCase();
-  if (!clientId || !allowedEmail || !process.env.APP_PASSWORD) return null;
-  return { clientId, allowedEmail };
+  const allowedEmails = (process.env.GOOGLE_ALLOWED_EMAILS ?? "")
+    .split(",")
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean);
+  if (!clientId || allowedEmails.length === 0 || !process.env.APP_PASSWORD) return null;
+  return { clientId, allowedEmails };
 }
 
 async function fetchGoogleKeys(): Promise<GoogleKey[]> {
@@ -35,7 +38,7 @@ function decodeJson(part: string): Record<string, unknown> {
   return JSON.parse(Buffer.from(part, "base64url").toString("utf8"));
 }
 
-/** true solo si Google firmó el token, es para esta app, sigue vigente y es el correo autorizado. */
+/** true solo si Google firmó el token, es para esta app, sigue vigente y es un correo autorizado. */
 export async function isAllowedGoogleToken(
   token: unknown,
   config: GoogleLoginConfig,
@@ -63,7 +66,7 @@ export async function isAllowedGoogleToken(
       claims.exp * 1000 > now &&
       claims.email_verified === true &&
       typeof claims.email === "string" &&
-      claims.email.toLowerCase() === config.allowedEmail
+      config.allowedEmails.includes(claims.email.toLowerCase())
     );
   } catch {
     return false;

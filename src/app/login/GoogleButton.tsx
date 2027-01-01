@@ -56,7 +56,7 @@ export function GoogleButton({ clientId }: { clientId: string }) {
     <div className="card space-y-3">
       <div ref={container} className="flex min-h-[44px] justify-center" />
       {rejected && (
-        <p className="text-sm loss-text">No se pudo entrar con esa cuenta de Google. Usa la cuenta autorizada o tu contraseña.</p>
+        <p className="text-sm loss-text">No se pudo entrar con esa cuenta de Google. Usa una cuenta autorizada o tu contraseña.</p>
       )}
     </div>
   );
