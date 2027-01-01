@@ -44,3 +44,11 @@
   body > header[class] { -webkit-backdrop-filter: none; backdrop-filter: none; }
   body > header:has(nav[aria-label="Navegación rápida móvil"]) nav[aria-label="Navegación principal"] a:is([href="/cartera"],[href="/transacciones"],[href="/importar"],[href="/config"]) { display: none; }
 }
+@media screen and (max-width: 639px) {
+  /* Cabecera del panel en columna: título y selectores completos, botones en dos columnas */
+  .portfolio-dashboard > :first-child { flex-direction: column; align-items: stretch; }
+  .portfolio-dashboard > :first-child > div:last-child { text-align: left; }
+  .portfolio-dashboard > :first-child > div:last-child > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .portfolio-dashboard > :first-child > div:last-child summary { width: 100%; }
+  .portfolio-dashboard > :first-child > div:last-child details > div { left: 0; right: auto; }
+}
